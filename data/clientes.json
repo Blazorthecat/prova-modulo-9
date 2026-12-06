@@ -1,0 +1,12 @@
+[
+  { "email": "cliente1@ecommerce.local", "senha": "123456", "busca": "Notebook" },
+  { "email": "cliente2@ecommerce.local", "senha": "123456", "busca": "Smartphone" },
+  { "email": "cliente3@ecommerce.local", "senha": "123456", "busca": "Headphone" },
+  { "email": "cliente4@ecommerce.local", "senha": "123456", "busca": "Keyboard" },
+  { "email": "cliente5@ecommerce.local", "senha": "123456", "busca": "Monitor" },
+  { "email": "cliente6@ecommerce.local", "senha": "123456", "busca": "Livro" },
+  { "email": "cliente7@ecommerce.local", "senha": "123456", "busca": "Cadeira" },
+  { "email": "cliente8@ecommerce.local", "senha": "123456", "busca": "Camera" },
+  { "email": "cliente9@ecommerce.local", "senha": "123456", "busca": "Smart TV" },
+  { "email": "cliente10@ecommerce.local", "senha": "123456", "busca": "Running" }
+]
