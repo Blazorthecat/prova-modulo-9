@@ -32,3 +32,12 @@ export function obterProduto(id) {
   });
   return res;
 }
+
+export function listarProdutos(pagina) {
+  const res = http.get(`${BASE_URL}/products?page=${pagina}&limit=20`, params('GET /products'));
+  check(res, {
+    'listagem: status 200': (r) => r.status === 200,
+    'listagem: possui produtos': (r) => r.status === 200 && r.json('items').length > 0,
+  });
+  return res;
+}

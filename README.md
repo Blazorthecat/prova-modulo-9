@@ -16,26 +16,27 @@ O modelo aberto começa depois que o fechado termina (`startTime`). Assim os res
 
 ## Estrutura
 
-```
-config/
-  env.js            # variáveis de ambiente (com valores padrão)
-  options.js        # scenarios, stages e thresholds
-data/
-  clientes.json     # massa de dados (Data Driven Test)
-helpers/
-  dados.js          # geração de dados únicos
-  thinkTime.js      # pausa aleatória (sleep)
-metrics/
-  metricas.js       # métricas customizadas
-requests/
-  params.js         # headers JSON, token Bearer e tag de nome
-  auth.js           # cadastro e login
-  catalogo.js       # categorias, produtos e busca
-  carrinho.js       # carrinho
-  pedidos.js        # pedidos (+ métricas customizadas)
-tests/
-  ecommerce.test.js # setup, SharedArray e os fluxos dos cenários
-```
+| Arquivo | Para que serve |
+|---|---|
+| `config/env.js` | Variáveis de ambiente (com valores padrão) |
+| `config/options.js` | Scenarios, stages e thresholds |
+| `config/options-bonus.js` | Cenário e thresholds do SLO (bônus) |
+| `data/clientes.json` | Massa de dados (Data Driven Test) |
+| `helpers/dados.js` | Geração de dados únicos |
+| `helpers/thinkTime.js` | Pausa aleatória (sleep) |
+| `metrics/metricas.js` | Métricas customizadas |
+| `requests/params.js` | Headers JSON, token Bearer e tag de nome |
+| `requests/auth.js` | Cadastro e login |
+| `requests/catalogo.js` | Categorias, produtos e busca |
+| `requests/carrinho.js` | Carrinho |
+| `requests/pedidos.js` | Pedidos (+ métricas customizadas) |
+| `tests/ecommerce.test.js` | Setup, SharedArray e os fluxos dos cenários |
+| `tests/bonus-slo.test.js` | Teste do bônus: endpoints fora do SLO |
+| `docs/dashboard.html` | Web dashboard do teste principal |
+| `docs/prints/` | Prints do teste principal |
+| `docs/bonus/evidencias-bonus.md` | Documento de evidências do bônus |
+| `docs/bonus/dashboard-bonus.html` | Web dashboard do teste do bônus |
+| `docs/bonus/prints/` | Prints do bônus |
 
 ## Como executar
 
@@ -54,6 +55,11 @@ tests/
    ```bash
    k6 run -e BASE_URL=http://localhost:3000 -e VUS=10 -e RATE=3 tests/ecommerce.test.js
    ```
+4. Para gerar o relatório HTML do web dashboard (PowerShell):
+   ```powershell
+   $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="docs/dashboard.html"; k6 run tests/ecommerce.test.js
+   ```
+   No final da execução, o k6 grava o dashboard em `docs/dashboard.html`. Durante a execução, ele também fica disponível ao vivo em http://localhost:5665.
 
 | Variável | Padrão | Uso |
 |---|---|---|
@@ -62,6 +68,7 @@ tests/
 | `ADMIN_PASSWORD` | `123456` | Senha do admin |
 | `VUS` | `5` | Pico de usuários virtuais do modelo fechado |
 | `RATE` | `2` | Iterações por segundo do modelo aberto |
+| `PICO` | `20` | Pico de iterações por segundo do teste do bônus |
 
 > A API foi feita para degradar com carga. Acima de ~10 req/s, o `POST /orders` passa a retornar 503 em 90% das vezes, e as buscas ficam lentas acima de 60 req/s. Com `VUS` ou `RATE` altos, os thresholds devem falhar: é o comportamento esperado da API, não um defeito do teste.
 
@@ -187,15 +194,42 @@ Todos os módulos usam ES Modules (`import`/`export`).
 
 ## Resultado de referência
 
-Execução local no Windows, com os valores padrão (`VUS=5`, `RATE=2`), em 2m15s:
+Execução local no Windows, com os valores padrão (`VUS=5`, `RATE=2`). Dashboard da execução: [`docs/dashboard.html`](docs/dashboard.html).
 
 | Métrica | Resultado | Threshold |
 |---|---|---|
-| `checks` | 100% (1114/1114) | `rate>0.95` ✓ |
-| `http_req_failed` | 0,00% (0/558) | `rate<0.05` ✓ |
-| `http_req_duration` p(95) | 65,19 ms | `p(95)<1500` ✓ |
-| `http_req_duration{scenario:compra_modelo_fechado}` p(95) | 65,16 ms | `p(95)<1000` ✓ |
-| `http_req_duration{scenario:catalogo_modelo_aberto}` p(95) | 65,16 ms | `p(95)<800` ✓ |
-| `checkout_duracao` p(95) | 66,19 ms | `p(95)<800` ✓ |
+| `checks` | 100% (1108/1108) | `rate>0.95` ✓ |
+| `http_req_failed` | 0,00% (0/555) | `rate<0.05` ✓ |
+| `http_req_duration` p(95) | 64,57 ms | `p(95)<1500` ✓ |
+| `http_req_duration{scenario:compra_modelo_fechado}` p(95) | 63,87 ms | `p(95)<1000` ✓ |
+| `http_req_duration{scenario:catalogo_modelo_aberto}` p(95) | 65,19 ms | `p(95)<800` ✓ |
+| `checkout_duracao` p(95) | 65,15 ms | `p(95)<800` ✓ |
 | `checkout_sucesso` | 100% (52/52) | `rate>0.95` ✓ |
 | `pedidos_criados` | 52 | n/a |
+
+![Thresholds do teste principal](docs/prints/04-terminal-thresholds.png)
+
+![Dashboard do teste principal](docs/prints/01-dashboard-visao-geral.png)
+
+## Bônus: endpoints fora do SLO
+
+SLO: latência média de até 400 ms e até 1% de erros da aplicação, para todos os endpoints.
+
+O teste `tests/bonus-slo.test.js` aplica uma carga aberta crescente (`ramping-arrival-rate`, de 1 até `PICO` iterações/s). Ele tem **um threshold de SLO por endpoint**, montado em `config/options-bonus.js` com a tag `name` das requests. Reaproveita os mesmos módulos de `requests/` do teste principal.
+
+```powershell
+k6 run tests/bonus-slo.test.js
+```
+
+O teste **termina reprovado de propósito**: os thresholds cruzados apontam os endpoints com problema. Na execução de referência:
+
+| Endpoint | Violação | Medido | SLO |
+|---|---|---|---|
+| `GET /products` | Latência média | 1.482,65 ms | ≤ 400 ms |
+| `GET /search/products` | Latência média | 1.736,61 ms | ≤ 400 ms |
+| `POST /orders` | Erros (HTTP 503) | 90,32% | ≤ 1% |
+| `GET /orders` | Erros (HTTP 503) | 53,20% | ≤ 1% |
+
+As evidências completas (requests, comparação entre carga baixa e alta, saída do k6 e causa raiz) estão em [`docs/bonus/evidencias-bonus.md`](docs/bonus/evidencias-bonus.md). Dashboard da execução: [`docs/bonus/dashboard-bonus.html`](docs/bonus/dashboard-bonus.html).
+
+![Thresholds do bônus](docs/bonus/prints/04-terminal-thresholds-carga-alta.png)

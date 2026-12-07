@@ -15,3 +15,9 @@ export function criarPedido(token) {
   if (ok) pedidosCriados.add(1);
   return res;
 }
+
+export function listarPedidos(token) {
+  const res = http.get(`${BASE_URL}/orders`, params('GET /orders', token));
+  check(res, { 'pedidos: status 200': (r) => r.status === 200 });
+  return res;
+}
